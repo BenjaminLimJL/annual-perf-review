@@ -32,27 +32,51 @@ python3 -m pip install -r requirements.txt
 
 (`requirements.txt` only needs `python-pptx`. AI HTTP uses the standard library.)
 
-### 2A) Run immediately (no API key)
+### 2) You type name / id / dept on the CLI
 
-Default AI provider is **`mock`** (offline). Good for first try on a new PC:
+Nothing is hard-coded to one person. **You key them in every run:**
 
 ```bash
+python3 -m src.generate --name "<FULL_NAME>" --id "<ENGINEER_ID>" --dept "<DEPT>"
+```
+
+| You type | Example values in the demo directory |
+|---|---|
+| `--name` | whoever you are reviewing |
+| `--id` | their company engineer ID |
+| `--dept` | `rnd` / `finance` / `hr` (must match `criteria/<dept>.json`) |
+
+`src.generate` is only the **program name** (the Python module). It means “run the tool”, not “pre-generate David Chen”.
+
+**Demo people** (already in `people/directory.json` so first try works):
+
+| Name | ID | Dept |
+|---|---|---|
+| David Chen | E-20001 | rnd |
+| Sam Ortiz | E-30012 | finance |
+| Morgan Blake | E-40007 | hr |
+
+### 2A) First run — no API key (mock AI)
+
+```bash
+# Replace these three values with any person you have in the grabber/directory
 python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 ```
 
-Open:
+Then open `output/<Name>_FY2026.pptx`.
 
-- `output/David_Chen_FY2026.pptx`
-- `output/David_Chen_E-20001_FY2026.json`
+For your own engineer later: put them in `people/directory.json` (or your real grabber), then:
 
-### 2B) Run with real OpenAI (or any compatible API)
+```bash
+python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd
+```
+
+### 2B) Real OpenAI (same CLI — only AI backend changes)
 
 ```bash
 cp .env.example .env
 # edit .env — set PERF_REVIEW_AI_API_KEY=sk-...
 ```
-
-`.env.example` looks like:
 
 ```bash
 PERF_REVIEW_AI_PROVIDER=openai
@@ -61,9 +85,8 @@ PERF_REVIEW_AI_MODEL=gpt-4o-mini
 PERF_REVIEW_AI_API_KEY=sk-your-key-here
 ```
 
-Then:
-
 ```bash
+# Still YOU type name / id / dept — OpenAI only writes the review text
 python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
 ```
 
@@ -73,27 +96,25 @@ Or export in the shell instead of `.env`:
 # Windows PowerShell
 $env:PERF_REVIEW_AI_PROVIDER="openai"
 $env:PERF_REVIEW_AI_API_KEY="sk-..."
-python -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+python -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
 
 # macOS / Linux
 export PERF_REVIEW_AI_PROVIDER=openai
 export PERF_REVIEW_AI_API_KEY=sk-...
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
 ```
 
-Where is the OpenAI code? → `src/ai_review.py` class **`OpenAICompatibleProvider`**  
-(POST `{BASE_URL}/chat/completions` with your key/model).
+OpenAI code: `src/ai_review.py` → class **`OpenAICompatibleProvider`**.
 
-### 2C) Local model on the same PC (Ollama example)
+### 2C) Local model on the same PC (Ollama)
 
 ```bash
-# install Ollama, then: ollama pull llama3.2
 export PERF_REVIEW_AI_PROVIDER=openai
 export PERF_REVIEW_AI_BASE_URL=http://127.0.0.1:11434/v1
 export PERF_REVIEW_AI_MODEL=llama3.2
 export PERF_REVIEW_AI_API_KEY=
 
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
 ```
 
 ---
@@ -120,10 +141,10 @@ Measurement data is **not** typed on the CLI — grabber finds it; AI writes the
 | `openai` | API key or local OpenAI-compatible server | `--ai-provider openai` + `.env` |
 | `cmd` | Any local AI CLI | `PERF_REVIEW_AI_CMD=...` + `--ai-provider cmd` |
 
-Skip AI entirely:
+Skip AI entirely (still pass name / id / dept on the CLI):
 
 ```bash
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --no-ai
+python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --no-ai
 ```
 
 ---
