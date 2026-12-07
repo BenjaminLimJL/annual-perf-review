@@ -1,58 +1,64 @@
 # Annual Performance Review Kit
 
-Easy flow: put in **NAME** + **ENGINEER ID** + **department**, and the tool **grabs** evidence then writes a **standard PPTX**.
+Turn **department criteria** + **engineer identity** into one **standard performance-review PPTX**.
 
-Each department owns its **criteria** (skills / measures). RnD, Finance, and HR ship as examples — add more by dropping a JSON file.
+**No LLM / agent is required.** This is a normal Python CLI. It runs on a personal desktop, laptop, or server with Python 3. It can sit next to any AI later if you want help drafting text — but the tool itself does not call OpenAI, Cursor, or any model.
 
-## Easy use (what you want)
+---
+
+## Mental model (ask these steps)
+
+1. **What does this department evaluate?**  
+   → Department writes `criteria/<dept>.json` (skills, measure, target).  
+   *Example: RnD = technical delivery; Finance = financial accuracy; HR = people partnering.*
+
+2. **Where do the actual numbers / evidence come from?**  
+   → **Not** from criteria. A **grabber** looks them up by **NAME + ENGINEER ID**  
+   (demo: `people/directory.json`; real: HRIS / Jira / Git / CSV / your API).
+
+3. **What does the user type?**  
+   → Name, company engineer ID, department, period.
+
+4. **What comes out?**  
+   → Same PPT template for every department + a JSON copy under `output/`.
+
+5. **Who sets the final rating?**  
+   → Humans (manager / calibration). The tool fills evidence; it does not finalize the score.
+
+```text
+Department criteria          Grabber (by NAME + ID)
+criteria/rnd.json    +       people/directory.json (demo)
+skills / targets             actuals / evidence
+              \             /
+               v           v
+            build review.json
+                    |
+                    v
+            standard PPTX in output/
+```
+
+---
+
+## How to use on a personal desktop (no agent LLM)
+
+### Prerequisites
+
+- Python 3.10+  
+- Internet once to `pip install` (or install `python-pptx` offline)
+
+No Cursor, no ChatGPT, no API key.
+
+### Install
 
 ```bash
 git clone https://github.com/BenjaminLimJL/annual-perf-review.git
 cd annual-perf-review
 python3 -m pip install -r requirements.txt
-
-# List department criteria
-python3 -m src.generate --list-depts
-
-# Grab + generate for one engineer
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --period FY2026
 ```
 
-Outputs land in `output/`:
+### Step A — Departments put in criteria only
 
-- `David_Chen_E-20001_FY2026.json` — filled review data  
-- `David_Chen_FY2026.pptx` — standard template  
-
-Other demo people:
-
-```bash
-python3 -m src.generate --name "Sam Ortiz" --id E-30012 --dept finance
-python3 -m src.generate --name "Morgan Blake" --id E-40007 --dept hr
-```
-
-## How it works
-
-```text
---name + --id + --dept
-        │
-        ├─ load criteria/<dept>.json     ← department skills / measures
-        ├─ grab person by ID (+ name check)
-        │     default: people/directory.json
-        │     swap: real HRIS / Jira / Git grabber
-        ├─ build review.json from criteria + evidence
-        └─ render standard PPTX
-```
-
-| Piece | Who owns it | Purpose |
-|---|---|---|
-| **criteria/\*.json** | Each department | Skills to evaluate (RnD ≠ Finance ≠ HR) |
-| **people/directory.json** | Company / demo | Lookup by engineer ID (replace with live grabber) |
-| **src/generate.py** | Core | Easy CLI |
-| **src/render_pptx.py** | Core | Same PPT layout for everyone |
-
-## Department criteria (the real “input”)
-
-Criteria are **not** free-form essays. Each department defines skills:
+Each department owns one file:
 
 | File | Department | Example skill |
 |---|---|---|
@@ -60,63 +66,104 @@ Criteria are **not** free-form essays. Each department defines skills:
 | `criteria/finance.json` | Finance | Financial accuracy & controls |
 | `criteria/hr.json` | HR | People partnering & employee experience |
 
-Add another department:
+Edit or add files (copy an existing one). Criteria = **ruler** (what/how to measure), not the year’s results.
+
+List them:
 
 ```bash
-cp criteria/rnd.json criteria/sales.json
-# edit department_id, department_name, skills[]
+python3 -m src.generate --list-depts
 ```
 
-Skill fields: `id`, `label`, `measure`, `target`, `weight`, `what_good_looks_like`.
+### Step B — Make measurement data findable
 
-## People directory / grabber
+**Demo (works out of the box):** people + actuals live in `people/directory.json`, keyed by `employee_id`.
 
-Demo directory: `people/directory.json` (keyed by `employee_id`).
+**Your company / desktop:** either
 
-To go live at your company:
+- keep filling `people/directory.json` (CSV import, manual, spreadsheet export), or  
+- replace the grabber in `src/grab.py` to call your real systems.
 
-1. Keep using the same CLI (`--name --id --dept`)
-2. Replace `DirectoryGrabber` in `src/grab.py` with your HRIS/Jira/Git implementation  
-3. Return the same shape: identity fields + `skills[<skill_id>] = {actual, status, evidence, ...}`
+Criteria never stores “David shipped 14/15” — that belongs in the grabber / people data.
 
-Name is verified against the directory so ID typos fail loudly.
+### Step C — Run for one engineer
 
-## What is standardized vs what varies
+```bash
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --period FY2026
+```
 
-**Same for all departments (PPT template):** identity, KPI table, narrative, rating, forward plan, sign-off.
+Outputs:
 
-**Varies by department (criteria):** which skills / measures / targets appear in the KPI rows.
+- `output/David_Chen_E-20001_FY2026.json`  
+- `output/David_Chen_FY2026.pptx`  
 
-**Varies by person (grab):** actuals, evidence links, accomplishments.
+More demos:
 
-Ratings stay **human** (calibration). Grab fills evidence; it does not finalize the score.
+```bash
+python3 -m src.generate --name "Sam Ortiz" --id E-30012 --dept finance
+python3 -m src.generate --name "Morgan Blake" --id E-40007 --dept hr
+```
 
-## Advanced: legacy package mode
+Open the `.pptx` in PowerPoint / LibreOffice / Google Slides. Done.
 
-Still supported if a team prefers a folder with `json` / `script` / `script_src`:
+---
+
+## Can this run with any AI?
+
+| Layer | Needs AI? | Notes |
+|---|---|---|
+| CLI grab + PPT generate | **No** | Pure Python; works on any desktop |
+| Optional: draft narrative text | Optional | ChatGPT / Claude / local LLM / Cursor can help edit JSON |
+| Optional: smarter grabber | Optional | An agent can help build connectors; runtime still need not call an LLM |
+
+So:
+
+- **Personal desktop, no agent:** use Steps A–C above. Fully usable.  
+- **With any AI:** use AI only as a helper (write criteria, fill directory, polish narrative). The kit stays the same.
+
+There is no lock-in to one AI vendor.
+
+---
+
+## Criteria vs measurement (again)
+
+| | Criteria (`criteria/*.json`) | Measurement (grabber / `people/`) |
+|---|---|---|
+| Who | Department | Company systems / HR / ops / demo file |
+| What | Skill, measure, target, weight | Actual, status, evidence URL, accomplishments |
+| When | Set once per cycle (or reused) | Pulled per engineer at generate time |
+
+---
+
+## Advanced
+
+Legacy folder package (`json` / `script` / `script_src`):
 
 ```bash
 python3 -m src.generate --package examples/demo-engineer -o output/
 ```
 
+Dry-run:
+
+```bash
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --dry-run
+```
+
+---
+
 ## Layout
 
 ```text
 annual-perf-review/
-├── criteria/           # department skills (INPUT)
-│   ├── rnd.json
-│   ├── finance.json
-│   └── hr.json
-├── people/
-│   └── directory.json  # demo ID → person + evidence
+├── criteria/              # department INPUT (skills / rulers)
+├── people/directory.json  # demo measurement source (by engineer ID)
 ├── schema/
 ├── src/
-│   ├── generate.py     # CLI: --name --id --dept
-│   ├── grab.py         # person lookup
+│   ├── generate.py        # CLI
+│   ├── grab.py            # find measurement data
 │   ├── review_builder.py
 │   └── render_pptx.py
-├── examples/           # optional legacy packages
-└── output/             # generated JSON + PPTX
+├── examples/              # optional legacy packages
+└── output/                # JSON + PPTX
 ```
 
 ## License
