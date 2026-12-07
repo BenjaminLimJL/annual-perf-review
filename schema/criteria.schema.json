@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/criteria.schema.json",
+  "title": "DepartmentCriteria",
+  "type": "object",
+  "required": ["department_id", "department_name", "skills"],
+  "properties": {
+    "department_id": { "type": "string" },
+    "department_name": { "type": "string" },
+    "default_role": { "type": "string" },
+    "skills": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "measure", "target"],
+        "properties": {
+          "id": { "type": "string" },
+          "label": { "type": "string" },
+          "measure": { "type": "string" },
+          "target": { "type": "string" },
+          "weight": { "type": "string" },
+          "what_good_looks_like": { "type": "string" }
+        }
+      }
+    }
+  }
+}

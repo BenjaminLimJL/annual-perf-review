@@ -1,0 +1,15 @@
+{
+  "department_id": "finance",
+  "department_name": "Finance",
+  "default_role": "Finance Analyst",
+  "skills": [
+    {
+      "id": "financial_accuracy",
+      "label": "Financial accuracy & controls",
+      "measure": "Close accuracy / control exceptions",
+      "target": "Zero material close errors; controls on time",
+      "weight": "100%",
+      "what_good_looks_like": "Clean monthly close, audit-ready evidence, clear variance notes."
+    }
+  ]
+}

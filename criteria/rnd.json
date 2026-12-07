@@ -1,0 +1,15 @@
+{
+  "department_id": "rnd",
+  "department_name": "RnD",
+  "default_role": "Software Engineer",
+  "skills": [
+    {
+      "id": "technical_delivery",
+      "label": "Technical delivery & craft",
+      "measure": "Committed features / quality gates met",
+      "target": "Meet agreed roadmap with acceptable defect rate",
+      "weight": "100%",
+      "what_good_looks_like": "Owns design-to-ship; evidence in tickets, PRs, release notes."
+    }
+  ]
+}

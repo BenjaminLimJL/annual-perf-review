@@ -1,0 +1,78 @@
+{
+  "identity": {
+    "name": "David Chen",
+    "employee_id": "E-20001",
+    "email": "david.chen@example.com",
+    "role": "Software Engineer",
+    "level": "IC3",
+    "department": "RnD",
+    "manager": "Jordan Lee",
+    "period": "FY2026",
+    "review_type": "Annual"
+  },
+  "kpis": [
+    {
+      "objective": "Technical delivery & craft",
+      "measure": "Committed features / quality gates met",
+      "target": "Meet agreed roadmap with acceptable defect rate",
+      "actual": "14/15 roadmap items shipped; defect escape 0.8%",
+      "status": "Met",
+      "weight": "100%",
+      "evidence": "https://example.com/jira/david-fy2026"
+    }
+  ],
+  "narrative": {
+    "went_well": "Delivered platform reliability work with clear design docs.",
+    "opportunity_challenge": "Broader cross-team influence on architecture reviews.",
+    "what_good_looks_like_next": "Owns design-to-ship; evidence in tickets, PRs, release notes.",
+    "key_accomplishments": [
+      "Shipped auth service v2",
+      "Reduced P1 count by 30% on owned services"
+    ],
+    "impact": "[Summarize business / team / customer impact]",
+    "collaboration": "[Cross-team collaboration and influence]",
+    "ownership_craft_values": "[Ownership, craft, and how work was done]"
+  },
+  "rating": {
+    "scale_note": "1 Does Not Meet \u00b7 2 Partially Meets \u00b7 3 Meets Expectations \u00b7 4 Exceeds Expectations \u00b7 5 Outstanding",
+    "overall": "[Pending calibration]",
+    "goal_delivery": "",
+    "behavior": "",
+    "peer_summary": "",
+    "manager_recommendation": "",
+    "calibration_notes": "Auto-grabbed via directory:directory.json. Manager must confirm rating."
+  },
+  "forward_plan": {
+    "next_goals": "[Set next-period goals from skill gaps]",
+    "development_actions": "[Training / mentoring / stretch]",
+    "support_needed": "[Manager / org support]",
+    "employee_comments": ""
+  },
+  "signoff": [
+    {
+      "role": "Manager",
+      "name": "Jordan Lee",
+      "date": "",
+      "acknowledgment": ""
+    },
+    {
+      "role": "Employee",
+      "name": "David Chen",
+      "date": "",
+      "acknowledgment": ""
+    },
+    {
+      "role": "Skip-level / HR (optional)",
+      "name": "",
+      "date": "",
+      "acknowledgment": ""
+    }
+  ],
+  "_meta": {
+    "criteria_department_id": "rnd",
+    "grab_source": "directory:directory.json",
+    "skill_ids": [
+      "technical_delivery"
+    ]
+  }
+}

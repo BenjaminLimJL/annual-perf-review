@@ -1,0 +1,71 @@
+{
+  "_comment": "Demo company directory. Replace grabber to query HRIS/LDAP/API by employee_id.",
+  "people": [
+    {
+      "employee_id": "E-20001",
+      "name": "David Chen",
+      "email": "david.chen@example.com",
+      "department_id": "rnd",
+      "role": "Software Engineer",
+      "level": "IC3",
+      "manager": "Jordan Lee",
+      "skills": {
+        "technical_delivery": {
+          "actual": "14/15 roadmap items shipped; defect escape 0.8%",
+          "status": "Met",
+          "evidence": "https://example.com/jira/david-fy2026",
+          "went_well": "Delivered platform reliability work with clear design docs.",
+          "opportunity": "Broader cross-team influence on architecture reviews.",
+          "accomplishments": [
+            "Shipped auth service v2",
+            "Reduced P1 count by 30% on owned services"
+          ]
+        }
+      }
+    },
+    {
+      "employee_id": "E-30012",
+      "name": "Sam Ortiz",
+      "email": "sam.ortiz@example.com",
+      "department_id": "finance",
+      "role": "Finance Analyst",
+      "level": "P2",
+      "manager": "Priya Nair",
+      "skills": {
+        "financial_accuracy": {
+          "actual": "12/12 closes on time; 0 material findings",
+          "status": "Met",
+          "evidence": "https://example.com/finance/close-fy2026",
+          "went_well": "Owned monthly close checklist and variance pack.",
+          "opportunity": "Automate more reconciliations.",
+          "accomplishments": [
+            "Zero material audit findings",
+            "Cut close cycle by 1 day"
+          ]
+        }
+      }
+    },
+    {
+      "employee_id": "E-40007",
+      "name": "Morgan Blake",
+      "email": "morgan.blake@example.com",
+      "department_id": "hr",
+      "role": "HR Business Partner",
+      "level": "P3",
+      "manager": "Chris Adeyemi",
+      "skills": {
+        "people_partnering": {
+          "actual": "Hiring SLA 95%; case CSAT 4.6/5",
+          "status": "Met",
+          "evidence": "https://example.com/hr/morgan-fy2026",
+          "went_well": "Strong manager coaching during re-org.",
+          "opportunity": "More proactive workforce planning analytics.",
+          "accomplishments": [
+            "Supported 3 org changes with clear comms",
+            "Improved time-to-offer by 4 days"
+          ]
+        }
+      }
+    }
+  ]
+}

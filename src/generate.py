@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""Generate a standard performance-review PPTX from a department input package.
+"""Easy CLI: NAME + ENGINEER ID + department criteria → grab → standard PPTX.
 
-An input package is a folder containing a manifest that points at:
-  - json       : review data (required)
-  - script     : optional command/script to refresh the JSON before render
-  - script_src : optional path to the connector/source departments customize
+Primary:
+  python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 
-This keeps the core generic: any org plugs in its own fetch script + JSON.
+Advanced (legacy package mode) still available:
+  python3 -m src.generate --package examples/demo-engineer
 """
 
 from __future__ import annotations
@@ -23,8 +22,9 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from src.grab import get_default_grabber  # noqa: E402
 from src.render_pptx import render_review_pptx  # noqa: E402
-
+from src.review_builder import build_review  # noqa: E402
 
 DEFAULT_MANIFEST = {
     "json": "review.json",
@@ -33,13 +33,69 @@ DEFAULT_MANIFEST = {
 }
 
 
+def safe_token(value: str) -> str:
+    return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in value.strip()) or "review"
+
+
+def load_criteria(criteria_dir: Path, dept: str) -> dict[str, Any]:
+    path = criteria_dir / f"{dept.lower()}.json"
+    if not path.exists():
+        available = sorted(p.stem for p in criteria_dir.glob("*.json"))
+        raise FileNotFoundError(
+            f"No criteria for department {dept!r} at {path}.\n"
+            f"Available: {', '.join(available) or '(none)'}\n"
+            f"Add criteria/{dept.lower()}.json (see criteria/rnd.json)."
+        )
+    with path.open(encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def generate_for_person(
+    *,
+    name: str,
+    employee_id: str,
+    dept: str,
+    period: str,
+    output_dir: Path,
+    criteria_dir: Path,
+    dry_run: bool = False,
+) -> Path:
+    criteria = load_criteria(criteria_dir, dept)
+    grabber = get_default_grabber(ROOT)
+    print(f"Name:       {name}")
+    print(f"ID:         {employee_id}")
+    print(f"Department: {dept} ({criteria.get('department_name')})")
+    print(f"Period:     {period}")
+    print(f"Criteria:   {criteria_dir / (dept.lower() + '.json')}")
+    print(f"Skills:     {', '.join(s['id'] for s in criteria.get('skills', []))}")
+
+    if dry_run:
+        print("[dry-run] skip grab + render")
+        return output_dir / "dry-run.pptx"
+
+    person = grabber.grab(name=name, employee_id=employee_id, department_id=dept)
+    print(f"Grabbed:    {person.get('name')} from {person.get('source')}")
+
+    review = build_review(criteria=criteria, person=person, period=period)
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    json_name = f"{safe_token(person.get('name', name))}_{safe_token(employee_id)}_{safe_token(period)}.json"
+    pptx_name = f"{safe_token(person.get('name', name))}_{safe_token(period)}.pptx"
+    json_path = output_dir / json_name
+    pptx_path = output_dir / pptx_name
+
+    json_path.write_text(json.dumps(review, indent=2) + "\n", encoding="utf-8")
+    render_review_pptx(review, pptx_path)
+    print(f"Wrote JSON: {json_path}")
+    print(f"Wrote PPTX: {pptx_path}")
+    return pptx_path
+
+
+# --- legacy package mode -------------------------------------------------
+
 def load_manifest(package_dir: Path) -> dict[str, Any]:
     manifest_path = package_dir / "manifest.json"
-    if manifest_path.exists():
-        with manifest_path.open(encoding="utf-8") as fh:
-            data = json.load(fh)
-    else:
-        data = {}
+    data = json.loads(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else {}
     merged = dict(DEFAULT_MANIFEST)
     merged.update({k: v for k, v in data.items() if v is not None})
     return merged
@@ -49,51 +105,25 @@ def resolve_path(package_dir: Path, value: str | None) -> Path | None:
     if not value:
         return None
     path = Path(value)
-    if not path.is_absolute():
-        path = package_dir / path
-    return path
+    return path if path.is_absolute() else package_dir / path
 
 
 def run_refresh_script(script_path: Path, package_dir: Path, dry_run: bool = False) -> None:
-    if not script_path.exists():
-        raise FileNotFoundError(f"script not found: {script_path}")
-
     if dry_run:
         print(f"[dry-run] would execute: {script_path}")
         return
-
     env = os.environ.copy()
     env["PERF_REVIEW_PACKAGE"] = str(package_dir)
-
-    if script_path.suffix == ".py":
-        cmd = [sys.executable, str(script_path)]
-    else:
-        cmd = ["bash", str(script_path)]
-
+    cmd = (
+        [sys.executable, str(script_path)]
+        if script_path.suffix == ".py"
+        else ["bash", str(script_path)]
+    )
     print(f"Running script: {' '.join(cmd)}")
     subprocess.run(cmd, cwd=str(package_dir), env=env, check=True)
 
 
-def load_review(json_path: Path) -> dict[str, Any]:
-    if not json_path.exists():
-        raise FileNotFoundError(
-            f"json not found: {json_path}\n"
-            "Provide review.json or run the package script first."
-        )
-    with json_path.open(encoding="utf-8") as fh:
-        return json.load(fh)
-
-
-def default_output_name(review: dict[str, Any], package_dir: Path) -> str:
-    identity = review.get("identity", {})
-    name = identity.get("name") or package_dir.name
-    period = identity.get("period") or "review"
-    safe_name = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in name)
-    safe_period = "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in period)
-    return f"{safe_name}_{safe_period}.pptx"
-
-
-def generate(
+def generate_from_package(
     package_dir: Path,
     output_dir: Path,
     *,
@@ -103,59 +133,67 @@ def generate(
     package_dir = package_dir.resolve()
     output_dir = output_dir.resolve()
     manifest = load_manifest(package_dir)
-
     json_path = resolve_path(package_dir, manifest.get("json"))
     script_path = resolve_path(package_dir, manifest.get("script"))
-    script_src = resolve_path(package_dir, manifest.get("script_src"))
 
-    print(f"Package:    {package_dir}")
-    print(f"json:       {json_path}")
-    print(f"script:     {script_path}")
-    print(f"script_src: {script_src}")
-
+    print(f"Package mode: {package_dir}")
     if not skip_script and script_path and script_path.exists():
         run_refresh_script(script_path, package_dir, dry_run=dry_run)
-    elif not skip_script and script_path:
-        print(f"Note: script declared but missing ({script_path}); using existing json.")
-
     if dry_run:
-        print("[dry-run] skip render")
         return output_dir / "dry-run.pptx"
-
     assert json_path is not None
-    review = load_review(json_path)
-    out_name = default_output_name(review, package_dir)
+    review = json.loads(json_path.read_text(encoding="utf-8"))
+    identity = review.get("identity", {})
+    out_name = f"{safe_token(identity.get('name') or package_dir.name)}_{safe_token(identity.get('period') or 'review')}.pptx"
     out_path = output_dir / out_name
     render_review_pptx(review, out_path)
-    print(f"Wrote: {out_path}")
+    print(f"Wrote PPTX: {out_path}")
     return out_path
 
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate a standard performance-review PPTX from an input package."
+        description="Generate a performance-review PPTX from NAME + ENGINEER ID + department criteria."
     )
+    parser.add_argument("--name", help="Engineer full name")
+    parser.add_argument("--id", dest="employee_id", help="Company engineer / employee ID")
     parser.add_argument(
-        "package",
+        "--dept",
+        help="Department criteria id (matches criteria/<dept>.json), e.g. rnd, finance, hr",
+    )
+    parser.add_argument("--period", default="FY2026", help="Review period (default: FY2026)")
+    parser.add_argument(
+        "--criteria-dir",
         type=Path,
-        help="Path to department input package (folder with manifest.json / review.json)",
+        default=ROOT / "criteria",
+        help="Folder of department criteria JSON files",
     )
     parser.add_argument(
         "-o",
         "--output-dir",
         type=Path,
         default=ROOT / "output",
-        help="Directory for generated PPTX (default: ./output)",
+        help="Output folder for JSON + PPTX (default: ./output)",
+    )
+    parser.add_argument(
+        "--package",
+        type=Path,
+        help="Advanced: legacy input package folder instead of --name/--id/--dept",
     )
     parser.add_argument(
         "--skip-script",
         action="store_true",
-        help="Do not run the package script; use existing json only",
+        help="Package mode only: do not run package script",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Print resolved paths / script command without writing PPTX",
+        help="Resolve inputs only; do not grab or write files",
+    )
+    parser.add_argument(
+        "--list-depts",
+        action="store_true",
+        help="List available department criteria and exit",
     )
     return parser
 
@@ -163,13 +201,43 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        generate(
-            args.package,
-            args.output_dir,
-            skip_script=args.skip_script,
+        if args.list_depts:
+            for path in sorted(args.criteria_dir.glob("*.json")):
+                data = json.loads(path.read_text(encoding="utf-8"))
+                skills = ", ".join(s.get("label", s.get("id", "?")) for s in data.get("skills", []))
+                print(f"{path.stem:12}  {data.get('department_name', '')}  | skills: {skills}")
+            return 0
+
+        if args.package:
+            generate_from_package(
+                args.package,
+                args.output_dir,
+                skip_script=args.skip_script,
+                dry_run=args.dry_run,
+            )
+            return 0
+
+        missing = [flag for flag, val in [("--name", args.name), ("--id", args.employee_id), ("--dept", args.dept)] if not val]
+        if missing:
+            raise SystemExit(
+                "Easy mode requires --name, --id, and --dept.\n"
+                f"Missing: {', '.join(missing)}\n"
+                "Example:\n"
+                '  python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd\n'
+                "List departments:\n"
+                "  python3 -m src.generate --list-depts"
+            )
+
+        generate_for_person(
+            name=args.name,
+            employee_id=args.employee_id,
+            dept=args.dept,
+            period=args.period,
+            output_dir=args.output_dir.resolve(),
+            criteria_dir=args.criteria_dir.resolve(),
             dry_run=args.dry_run,
         )
-    except (FileNotFoundError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+    except (FileNotFoundError, KeyError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

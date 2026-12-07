@@ -1,0 +1,78 @@
+{
+  "identity": {
+    "name": "Sam Ortiz",
+    "employee_id": "E-30012",
+    "email": "sam.ortiz@example.com",
+    "role": "Finance Analyst",
+    "level": "P2",
+    "department": "Finance",
+    "manager": "Priya Nair",
+    "period": "FY2026",
+    "review_type": "Annual"
+  },
+  "kpis": [
+    {
+      "objective": "Financial accuracy & controls",
+      "measure": "Close accuracy / control exceptions",
+      "target": "Zero material close errors; controls on time",
+      "actual": "12/12 closes on time; 0 material findings",
+      "status": "Met",
+      "weight": "100%",
+      "evidence": "https://example.com/finance/close-fy2026"
+    }
+  ],
+  "narrative": {
+    "went_well": "Owned monthly close checklist and variance pack.",
+    "opportunity_challenge": "Automate more reconciliations.",
+    "what_good_looks_like_next": "Clean monthly close, audit-ready evidence, clear variance notes.",
+    "key_accomplishments": [
+      "Zero material audit findings",
+      "Cut close cycle by 1 day"
+    ],
+    "impact": "[Summarize business / team / customer impact]",
+    "collaboration": "[Cross-team collaboration and influence]",
+    "ownership_craft_values": "[Ownership, craft, and how work was done]"
+  },
+  "rating": {
+    "scale_note": "1 Does Not Meet \u00b7 2 Partially Meets \u00b7 3 Meets Expectations \u00b7 4 Exceeds Expectations \u00b7 5 Outstanding",
+    "overall": "[Pending calibration]",
+    "goal_delivery": "",
+    "behavior": "",
+    "peer_summary": "",
+    "manager_recommendation": "",
+    "calibration_notes": "Auto-grabbed via directory:directory.json. Manager must confirm rating."
+  },
+  "forward_plan": {
+    "next_goals": "[Set next-period goals from skill gaps]",
+    "development_actions": "[Training / mentoring / stretch]",
+    "support_needed": "[Manager / org support]",
+    "employee_comments": ""
+  },
+  "signoff": [
+    {
+      "role": "Manager",
+      "name": "Priya Nair",
+      "date": "",
+      "acknowledgment": ""
+    },
+    {
+      "role": "Employee",
+      "name": "Sam Ortiz",
+      "date": "",
+      "acknowledgment": ""
+    },
+    {
+      "role": "Skip-level / HR (optional)",
+      "name": "",
+      "date": "",
+      "acknowledgment": ""
+    }
+  ],
+  "_meta": {
+    "criteria_department_id": "finance",
+    "grab_source": "directory:directory.json",
+    "skill_ids": [
+      "financial_accuracy"
+    ]
+  }
+}

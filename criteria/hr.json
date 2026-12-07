@@ -1,0 +1,15 @@
+{
+  "department_id": "hr",
+  "department_name": "HR",
+  "default_role": "HR Business Partner",
+  "skills": [
+    {
+      "id": "people_partnering",
+      "label": "People partnering & employee experience",
+      "measure": "Cycle-time for critical people actions / stakeholder satisfaction",
+      "target": "Meet SLA on hiring, cases, and manager support",
+      "weight": "100%",
+      "what_good_looks_like": "Managers trust advice; cases closed with clear rationale and care."
+    }
+  ]
+}
