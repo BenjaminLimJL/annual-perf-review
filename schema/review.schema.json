@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.local/schemas/review.schema.json",
+  "title": "AnnualPerformanceReview",
+  "type": "object",
+  "required": ["identity", "kpis", "narrative", "rating", "forward_plan"],
+  "properties": {
+    "identity": {
+      "type": "object",
+      "required": ["name", "role", "department", "manager", "period"],
+      "properties": {
+        "name": { "type": "string" },
+        "employee_id": { "type": "string" },
+        "email": { "type": "string" },
+        "role": { "type": "string" },
+        "level": { "type": "string" },
+        "department": { "type": "string" },
+        "manager": { "type": "string" },
+        "period": { "type": "string", "description": "e.g. FY2026 or Jan–Dec 2026" },
+        "review_type": {
+          "type": "string",
+          "enum": ["Annual", "Mid-year", "Probation"],
+          "default": "Annual"
+        }
+      }
+    },
+    "kpis": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["objective", "measure", "target", "actual", "status"],
+        "properties": {
+          "objective": { "type": "string" },
+          "measure": { "type": "string" },
+          "target": { "type": "string" },
+          "actual": { "type": "string" },
+          "status": {
+            "type": "string",
+            "enum": ["Met", "Partially Met", "Missed"]
+          },
+          "weight": { "type": "string" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "narrative": {
+      "type": "object",
+      "properties": {
+        "went_well": { "type": "string" },
+        "opportunity_challenge": { "type": "string" },
+        "what_good_looks_like_next": { "type": "string" },
+        "key_accomplishments": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "impact": { "type": "string" },
+        "collaboration": { "type": "string" },
+        "ownership_craft_values": { "type": "string" }
+      }
+    },
+    "rating": {
+      "type": "object",
+      "properties": {
+        "scale_note": { "type": "string" },
+        "overall": { "type": "string" },
+        "goal_delivery": { "type": "string" },
+        "behavior": { "type": "string" },
+        "peer_summary": { "type": "string" },
+        "manager_recommendation": { "type": "string" },
+        "calibration_notes": { "type": "string" }
+      }
+    },
+    "forward_plan": {
+      "type": "object",
+      "properties": {
+        "next_goals": { "type": "string" },
+        "development_actions": { "type": "string" },
+        "support_needed": { "type": "string" },
+        "employee_comments": { "type": "string" }
+      }
+    },
+    "signoff": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "role": { "type": "string" },
+          "name": { "type": "string" },
+          "date": { "type": "string" },
+          "acknowledgment": { "type": "string" }
+        }
+      }
+    }
+  }
+}

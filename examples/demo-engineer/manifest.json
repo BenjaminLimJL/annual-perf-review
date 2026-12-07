@@ -1,0 +1,8 @@
+{
+  "name": "demo-engineer",
+  "description": "Sample department input package. Swap script_src to plug any ticketing/git/HR system.",
+  "json": "review.json",
+  "script": "run.sh",
+  "script_src": "scripts/fetch_evidence.py",
+  "period": "FY2026"
+}
