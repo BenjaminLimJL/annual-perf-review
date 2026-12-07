@@ -1,28 +1,27 @@
 # Annual Performance Review Kit
 
-**CLI:** `--name` + `--id` + `--dept`  
-**Flow:** grab evidence → **AI drafts the review** → standard PPTX  
+You type **name + engineer ID + department** on the CLI.  
+The tool **grabs** evidence, **AI drafts** the review, then writes a **standard PPTX**.
 
-OpenAI support is built in as plain HTTP (`src/ai_review.py` → `OpenAICompatibleProvider`).  
-There is **no** `openai` pip package — it calls `/v1/chat/completions` with Python’s stdlib so it also works with Ollama, LM Studio, Azure, Groq, etc.
+```text
+CLI (--name --id --dept) → grabber → AI review → output/*.pptx
+```
 
 ---
 
-## Brand new laptop / PC (start here)
+## Steps
 
-### 0) Install Python 3.10+
+### Step 1 — Install Python 3.10+
 
-- Windows: https://www.python.org/downloads/ (tick “Add python.exe to PATH”)
+- Windows: https://www.python.org/downloads/ (enable “Add python.exe to PATH”)
 - macOS: `brew install python` or python.org installer
-- Linux: `sudo apt install python3 python3-pip` (or your distro equivalent)
-
-Check:
+- Linux: `sudo apt install python3 python3-pip`
 
 ```bash
 python3 --version
 ```
 
-### 1) Get the repo
+### Step 2 — Clone and install
 
 ```bash
 git clone https://github.com/BenjaminLimJL/annual-perf-review.git
@@ -30,25 +29,27 @@ cd annual-perf-review
 python3 -m pip install -r requirements.txt
 ```
 
-(`requirements.txt` only needs `python-pptx`. AI HTTP uses the standard library.)
+Only dependency: `python-pptx`. AI HTTP uses Python’s standard library (no `openai` package).
 
-### 2) You type name / id / dept on the CLI
+### Step 3 — Departments add criteria (skills)
 
-Nothing is hard-coded to one person. **You key them in every run:**
+Each department owns one file under `criteria/`:
+
+| File | Dept flag |
+|---|---|
+| `criteria/rnd.json` | `--dept rnd` |
+| `criteria/finance.json` | `--dept finance` |
+| `criteria/hr.json` | `--dept hr` |
+
+Edit skills / measure / target there. List them:
 
 ```bash
-python3 -m src.generate --name "<FULL_NAME>" --id "<ENGINEER_ID>" --dept "<DEPT>"
+python3 -m src.generate --list-depts
 ```
 
-| You type | Example values in the demo directory |
-|---|---|
-| `--name` | whoever you are reviewing |
-| `--id` | their company engineer ID |
-| `--dept` | `rnd` / `finance` / `hr` (must match `criteria/<dept>.json`) |
+### Step 4 — Make people + measurement data available
 
-`src.generate` is only the **program name** (the Python module). It means “run the tool”, not “pre-generate David Chen”.
-
-**Demo people** (already in `people/directory.json` so first try works):
+Demo data is already in `people/directory.json` (fictional people).
 
 | Name | ID | Dept |
 |---|---|---|
@@ -56,26 +57,35 @@ python3 -m src.generate --name "<FULL_NAME>" --id "<ENGINEER_ID>" --dept "<DEPT>
 | Sam Ortiz | E-30012 | finance |
 | Morgan Blake | E-40007 | hr |
 
-### 2A) First run — no API key (mock AI)
+For a real engineer: add them to `people/directory.json`, **or** replace `src/grab.py` with your HRIS/Jira/Git grabber.
+
+### Step 5 — Run from CLI (you type name / id / dept)
+
+Template:
 
 ```bash
-# Replace these three values with any person you have in the grabber/directory
+python3 -m src.generate --name "<FULL_NAME>" --id "<ENGINEER_ID>" --dept "<DEPT>"
+```
+
+First try with demo person (no API key; uses offline **mock** AI):
+
+```bash
 python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 ```
 
-Then open `output/<Name>_FY2026.pptx`.
+Then open:
 
-For your own engineer later: put them in `people/directory.json` (or your real grabber), then:
+- `output/David_Chen_FY2026.pptx`
+- `output/David_Chen_E-20001_FY2026.json`
 
-```bash
-python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd
-```
+`src.generate` is the **program module name**.  
+`--name` / `--id` / `--dept` are **your inputs every run** — not hard-coded to David.
 
-### 2B) Real OpenAI (same CLI — only AI backend changes)
+### Step 6 — (Optional) Use real OpenAI or any compatible AI
 
 ```bash
 cp .env.example .env
-# edit .env — set PERF_REVIEW_AI_API_KEY=sk-...
+# edit .env → set PERF_REVIEW_AI_API_KEY=sk-...
 ```
 
 ```bash
@@ -86,27 +96,13 @@ PERF_REVIEW_AI_API_KEY=sk-your-key-here
 ```
 
 ```bash
-# Still YOU type name / id / dept — OpenAI only writes the review text
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
-```
-
-Or export in the shell instead of `.env`:
-
-```bash
-# Windows PowerShell
-$env:PERF_REVIEW_AI_PROVIDER="openai"
-$env:PERF_REVIEW_AI_API_KEY="sk-..."
-python -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
-
-# macOS / Linux
-export PERF_REVIEW_AI_PROVIDER=openai
-export PERF_REVIEW_AI_API_KEY=sk-...
 python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
 ```
 
-OpenAI code: `src/ai_review.py` → class **`OpenAICompatibleProvider`**.
+OpenAI code lives in `src/ai_review.py` → class `OpenAICompatibleProvider`  
+(`POST {BASE_URL}/chat/completions`).
 
-### 2C) Local model on the same PC (Ollama)
+**Local Ollama on the same PC:**
 
 ```bash
 export PERF_REVIEW_AI_PROVIDER=openai
@@ -117,48 +113,45 @@ export PERF_REVIEW_AI_API_KEY=
 python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider openai
 ```
 
+**Any local AI CLI:**
+
+```bash
+export PERF_REVIEW_AI_PROVIDER=cmd
+export PERF_REVIEW_AI_CMD='ollama run llama3.2'
+python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --ai-provider cmd
+```
+
+### Step 7 — Human calibration
+
+AI output is a **draft**. Manager / calibration sets the final rating and sign-off in the PPTX/JSON.
+
 ---
 
-## Why `--name` `--id` `--dept`?
-
-They come **from the CLI** on purpose:
+## Quick reference
 
 | Flag | Meaning |
 |---|---|
-| `--name` | Who |
-| `--id` | Company ID for **grabber** |
-| `--dept` | Which `criteria/<dept>.json` skills to use |
+| `--name` | Person you are reviewing (typed by you) |
+| `--id` | Company engineer ID for grabber |
+| `--dept` | Which `criteria/<dept>.json` to use |
+| `--ai-provider mock\|openai\|cmd` | Which AI writes the review |
+| `--no-ai` | Skip AI; grab + skeleton only |
+| `--period FY2026` | Review period |
 
-Measurement data is **not** typed on the CLI — grabber finds it; AI writes the review.
-
----
-
-## AI providers
-
-| Provider | Needs | Command bit |
-|---|---|---|
-| `mock` | Nothing | default / `--ai-provider mock` |
-| `openai` | API key or local OpenAI-compatible server | `--ai-provider openai` + `.env` |
-| `cmd` | Any local AI CLI | `PERF_REVIEW_AI_CMD=...` + `--ai-provider cmd` |
-
-Skip AI entirely (still pass name / id / dept on the CLI):
-
-```bash
-python3 -m src.generate --name "Your Engineer" --id E-99999 --dept rnd --no-ai
-```
+| AI provider | Needs |
+|---|---|
+| `mock` (default) | Nothing |
+| `openai` | `.env` / API key or local OpenAI-compatible server |
+| `cmd` | `PERF_REVIEW_AI_CMD` |
 
 ---
 
-## Department criteria vs measurement
+## Who owns what
 
-1. **Department** edits `criteria/*.json` only (skills / measure / target).  
-2. **Grabber** (`people/directory.json` demo, or your HRIS/Jira in `src/grab.py`) supplies actuals by ID.  
-3. **AI** drafts narrative, draft rating, forward plan.  
-4. **Human** calibrates final rating.
-
-```bash
-python3 -m src.generate --list-depts
-```
+1. **Department** → `criteria/*.json` (what to measure)  
+2. **Grabber** → actuals + evidence by ID  
+3. **AI** → drafts narrative / draft rating / forward plan  
+4. **Human** → final rating + sign-off  
 
 ---
 
@@ -166,16 +159,16 @@ python3 -m src.generate --list-depts
 
 ```text
 annual-perf-review/
-├── .env.example          # copy to .env for OpenAI / Ollama
-├── criteria/             # department skills
-├── people/directory.json # demo grab data
+├── .env.example
+├── criteria/                 # Step 3 — department skills
+├── people/directory.json     # Step 4 — demo grab data
 ├── src/
-│   ├── generate.py       # CLI (+ loads .env)
+│   ├── generate.py           # CLI
 │   ├── grab.py
-│   ├── ai_review.py      # OpenAICompatibleProvider / cmd / mock
+│   ├── ai_review.py
 │   ├── review_builder.py
 │   └── render_pptx.py
-└── output/
+└── output/                   # Step 5 — PPTX + JSON
 ```
 
 ## License
