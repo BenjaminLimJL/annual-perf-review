@@ -33,6 +33,21 @@ DEFAULT_MANIFEST = {
 }
 
 
+def load_dotenv(path: Path = ROOT / ".env") -> None:
+    """Load KEY=VALUE pairs from .env into os.environ (no extra dependency)."""
+    if not path.exists():
+        return
+    for raw in path.read_text(encoding="utf-8").splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, _, value = line.partition("=")
+        key = key.strip()
+        value = value.strip().strip("'").strip('"')
+        if key and key not in os.environ:
+            os.environ[key] = value
+
+
 def safe_token(value: str) -> str:
     return "".join(ch if ch.isalnum() or ch in "-_" else "_" for ch in value.strip()) or "review"
 
@@ -227,6 +242,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_dotenv()
     args = build_parser().parse_args(argv)
     try:
         if args.list_depts:

@@ -1,49 +1,28 @@
 # Annual Performance Review Kit
 
-**CLI in:** `--name` + `--id` + `--dept`  
-**Pipeline:** grab evidence → **AI drafts the review** → standard PPTX  
+**CLI:** `--name` + `--id` + `--dept`  
+**Flow:** grab evidence → **AI drafts the review** → standard PPTX  
 
-Grabber is separate (already done). AI only does the review writing.  
-AI is **pluggable** so it can run on any AI system.
+OpenAI support is built in as plain HTTP (`src/ai_review.py` → `OpenAICompatibleProvider`).  
+There is **no** `openai` pip package — it calls `/v1/chat/completions` with Python’s stdlib so it also works with Ollama, LM Studio, Azure, Groq, etc.
+
+---
+
+## Brand new laptop / PC (start here)
+
+### 0) Install Python 3.10+
+
+- Windows: https://www.python.org/downloads/ (tick “Add python.exe to PATH”)
+- macOS: `brew install python` or python.org installer
+- Linux: `sudo apt install python3 python3-pip` (or your distro equivalent)
+
+Check:
 
 ```bash
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
+python3 --version
 ```
 
----
-
-## Why name / id / dept on the CLI?
-
-Those three come **from the CLI on purpose** — that is the easy entry point:
-
-| CLI flag | Why |
-|---|---|
-| `--name` | Who is being reviewed |
-| `--id` | Company key used by the **grabber** |
-| `--dept` | Which department **criteria** (skills) to apply |
-
-You do **not** put measurement data on the CLI. Grabber finds it; AI writes the review.
-
----
-
-## Pipeline
-
-```text
-CLI: --name --id --dept
-        │
-        ├─ criteria/<dept>.json     department skills (ruler)
-        ├─ grabber                  actuals / evidence by ID
-        ├─ AI review (pluggable)    drafts narrative, rating*, forward plan
-        └─ output/*.pptx + *.json
-```
-
-\*Rating is an **AI draft** only. Humans calibrate and sign off.
-
----
-
-## How to use
-
-### 1. Install (personal desktop OK)
+### 1) Get the repo
 
 ```bash
 git clone https://github.com/BenjaminLimJL/annual-perf-review.git
@@ -51,34 +30,97 @@ cd annual-perf-review
 python3 -m pip install -r requirements.txt
 ```
 
-### 2. Department puts criteria only
+(`requirements.txt` only needs `python-pptx`. AI HTTP uses the standard library.)
 
-Edit `criteria/rnd.json`, `criteria/finance.json`, `criteria/hr.json` (or add more).  
-Criteria = what to measure, not the year’s numbers.
+### 2A) Run immediately (no API key)
 
-```bash
-python3 -m src.generate --list-depts
-```
-
-### 3. Grabber supplies measurement data
-
-Demo: `people/directory.json`  
-Real: swap `src/grab.py` to HRIS / Jira / Git / CSV.
-
-### 4. Run (AI drafts the review)
+Default AI provider is **`mock`** (offline). Good for first try on a new PC:
 
 ```bash
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --period FY2026
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 ```
 
-Default AI provider is **`mock`** (offline, no API key) so a desktop with no LLM still exercises the AI step.
+Open:
 
-Outputs in `output/`:
+- `output/David_Chen_FY2026.pptx`
+- `output/David_Chen_E-20001_FY2026.json`
 
-- `David_Chen_E-20001_FY2026.json`
-- `David_Chen_FY2026.pptx`
+### 2B) Run with real OpenAI (or any compatible API)
 
-Skip AI (grab + skeleton only):
+```bash
+cp .env.example .env
+# edit .env — set PERF_REVIEW_AI_API_KEY=sk-...
+```
+
+`.env.example` looks like:
+
+```bash
+PERF_REVIEW_AI_PROVIDER=openai
+PERF_REVIEW_AI_BASE_URL=https://api.openai.com/v1
+PERF_REVIEW_AI_MODEL=gpt-4o-mini
+PERF_REVIEW_AI_API_KEY=sk-your-key-here
+```
+
+Then:
+
+```bash
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+```
+
+Or export in the shell instead of `.env`:
+
+```bash
+# Windows PowerShell
+$env:PERF_REVIEW_AI_PROVIDER="openai"
+$env:PERF_REVIEW_AI_API_KEY="sk-..."
+python -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+
+# macOS / Linux
+export PERF_REVIEW_AI_PROVIDER=openai
+export PERF_REVIEW_AI_API_KEY=sk-...
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+```
+
+Where is the OpenAI code? → `src/ai_review.py` class **`OpenAICompatibleProvider`**  
+(POST `{BASE_URL}/chat/completions` with your key/model).
+
+### 2C) Local model on the same PC (Ollama example)
+
+```bash
+# install Ollama, then: ollama pull llama3.2
+export PERF_REVIEW_AI_PROVIDER=openai
+export PERF_REVIEW_AI_BASE_URL=http://127.0.0.1:11434/v1
+export PERF_REVIEW_AI_MODEL=llama3.2
+export PERF_REVIEW_AI_API_KEY=
+
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+```
+
+---
+
+## Why `--name` `--id` `--dept`?
+
+They come **from the CLI** on purpose:
+
+| Flag | Meaning |
+|---|---|
+| `--name` | Who |
+| `--id` | Company ID for **grabber** |
+| `--dept` | Which `criteria/<dept>.json` skills to use |
+
+Measurement data is **not** typed on the CLI — grabber finds it; AI writes the review.
+
+---
+
+## AI providers
+
+| Provider | Needs | Command bit |
+|---|---|---|
+| `mock` | Nothing | default / `--ai-provider mock` |
+| `openai` | API key or local OpenAI-compatible server | `--ai-provider openai` + `.env` |
+| `cmd` | Any local AI CLI | `PERF_REVIEW_AI_CMD=...` + `--ai-provider cmd` |
+
+Skip AI entirely:
 
 ```bash
 python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --no-ai
@@ -86,57 +128,16 @@ python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --no-ai
 
 ---
 
-## Run on any AI system
+## Department criteria vs measurement
 
-Point the same CLI at whatever model you use.
-
-### A) OpenAI-compatible API  
-(OpenAI, Azure OpenAI, Ollama, Groq, vLLM, LM Studio, …)
-
-```bash
-export PERF_REVIEW_AI_PROVIDER=openai
-export PERF_REVIEW_AI_BASE_URL=https://api.openai.com/v1   # or http://localhost:11434/v1
-export PERF_REVIEW_AI_MODEL=gpt-4o-mini
-export PERF_REVIEW_AI_API_KEY=sk-...                        # optional for local servers
-
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
-```
-
-### B) Any local AI CLI
+1. **Department** edits `criteria/*.json` only (skills / measure / target).  
+2. **Grabber** (`people/directory.json` demo, or your HRIS/Jira in `src/grab.py`) supplies actuals by ID.  
+3. **AI** drafts narrative, draft rating, forward plan.  
+4. **Human** calibrates final rating.
 
 ```bash
-export PERF_REVIEW_AI_PROVIDER=cmd
-export PERF_REVIEW_AI_CMD='ollama run llama3'   # or your wrapper script
-
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider cmd
+python3 -m src.generate --list-depts
 ```
-
-Your command receives the prompt on **stdin** and must print **JSON** (or text containing JSON) for narrative / rating / forward_plan.
-
-### C) Offline mock (default)
-
-```bash
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider mock
-```
-
-No network. Useful on a personal desktop with no agent LLM installed — still runs the AI review step.
-
-| Provider | Env | Use when |
-|---|---|---|
-| `mock` | (default) | Desktop / CI without a model |
-| `openai` | `PERF_REVIEW_AI_*` | Any OpenAI-compatible HTTP API |
-| `cmd` | `PERF_REVIEW_AI_CMD` | Any local AI binary / script |
-
----
-
-## Criteria vs measurement vs AI
-
-| Piece | Owner | Role |
-|---|---|---|
-| `criteria/*.json` | Department | Skills / measure / target |
-| Grabber | Company systems | Actuals + evidence by engineer ID |
-| AI review | Pluggable model | Writes narrative, draft rating, forward plan |
-| Human | Manager / calibration | Final rating + sign-off |
 
 ---
 
@@ -144,12 +145,13 @@ No network. Useful on a personal desktop with no agent LLM installed — still r
 
 ```text
 annual-perf-review/
-├── criteria/                 # department INPUT
-├── people/directory.json     # demo grabber data
+├── .env.example          # copy to .env for OpenAI / Ollama
+├── criteria/             # department skills
+├── people/directory.json # demo grab data
 ├── src/
-│   ├── generate.py           # CLI
-│   ├── grab.py               # measurement lookup
-│   ├── ai_review.py          # pluggable AI review
+│   ├── generate.py       # CLI (+ loads .env)
+│   ├── grab.py
+│   ├── ai_review.py      # OpenAICompatibleProvider / cmd / mock
 │   ├── review_builder.py
 │   └── render_pptx.py
 └── output/
