@@ -3,8 +3,66 @@
 You type **name + engineer ID + department** on the CLI.  
 The tool **grabs** evidence, **AI drafts** the review, then writes a **standard PPTX**.
 
+## Overall diagram
+
 ```text
-CLI (--name --id --dept) → grabber → AI review → output/*.pptx
+                         YOU (CLI)
+              +---------------------------+
+              |  --name  "Full Name"      |
+              |  --id    ENGINEER_ID      |
+              |  --dept  rnd|finance|hr   |
+              +-------------+-------------+
+                            |
+                            v
+              +---------------------------+
+              |     src/generate.py       |
+              |     (orchestrator)        |
+              +--+----------+----------+--+
+                 |          |          |
+                 v          v          v
+   +-------------+  +-------+------+  +------------------+
+   |  CRITERIA   |  |   GRABBER    |  |   AI REVIEW      |
+   |  (dept)     |  |              |  |   (pluggable)    |
+   |             |  | people/      |  |                  |
+   | criteria/   |  | directory.json| | mock | openai    |
+   |  rnd.json   |  |   or your    |  |      | cmd       |
+   |  finance.json| | HRIS/Jira/Git|  |                  |
+   |  hr.json    |  |              |  | drafts narrative |
+   |             |  | actuals +    |  | rating* + plan  |
+   | skills /    |  | evidence     |  |                  |
+   | measure /   |  +------+-------+  +--------+---------+
+   | target      |         |                   |
+   +------+------+         |                   |
+          |                |                   |
+          +--------+-------+----------+--------+
+                   |
+                   v
+         +-------------------+
+         |  review.json      |
+         |  (standard schema)|
+         +---------+---------+
+                   |
+                   v
+         +-------------------+
+         |  render PPTX      |
+         |  src/render_pptx  |
+         +---------+---------+
+                   |
+                   v
+         +-------------------+
+         |  output/          |
+         |  <Name>_<Period>  |
+         |    .pptx + .json  |
+         +---------+---------+
+                   |
+                   v
+         +-------------------+
+         |  HUMAN            |
+         |  calibrate rating |
+         |  + sign-off       |
+         +-------------------+
+
+  * AI rating = draft only. Final rating is human-owned.
 ```
 
 ---
