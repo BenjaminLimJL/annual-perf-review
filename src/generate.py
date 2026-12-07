@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Easy CLI: NAME + ENGINEER ID + department criteria → grab → standard PPTX.
+"""CLI: NAME + ID + DEPT → grab → AI review draft → standard PPTX.
 
-Primary:
   python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 
-Advanced (legacy package mode) still available:
-  python3 -m src.generate --package examples/demo-engineer
+AI is pluggable (openai-compatible API, any CLI cmd, or offline mock).
+Grabber is already separate; AI only does the review writing.
 """
 
 from __future__ import annotations
@@ -22,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from src.ai_review import run_ai_review  # noqa: E402
 from src.grab import get_default_grabber  # noqa: E402
 from src.render_pptx import render_review_pptx  # noqa: E402
 from src.review_builder import build_review  # noqa: E402
@@ -59,26 +59,41 @@ def generate_for_person(
     output_dir: Path,
     criteria_dir: Path,
     dry_run: bool = False,
+    use_ai: bool = True,
+    ai_provider: str | None = None,
 ) -> Path:
     criteria = load_criteria(criteria_dir, dept)
     grabber = get_default_grabber(ROOT)
+    provider = ai_provider or os.environ.get("PERF_REVIEW_AI_PROVIDER") or "mock"
+
     print(f"Name:       {name}")
     print(f"ID:         {employee_id}")
     print(f"Department: {dept} ({criteria.get('department_name')})")
     print(f"Period:     {period}")
     print(f"Criteria:   {criteria_dir / (dept.lower() + '.json')}")
     print(f"Skills:     {', '.join(s['id'] for s in criteria.get('skills', []))}")
+    print(f"AI review:  {'ON (' + provider + ')' if use_ai else 'OFF'}")
 
     if dry_run:
-        print("[dry-run] skip grab + render")
+        print("[dry-run] skip grab + AI + render")
         return output_dir / "dry-run.pptx"
 
     person = grabber.grab(name=name, employee_id=employee_id, department_id=dept)
     print(f"Grabbed:    {person.get('name')} from {person.get('source')}")
 
     review = build_review(criteria=criteria, person=person, period=period)
-    output_dir.mkdir(parents=True, exist_ok=True)
 
+    if use_ai:
+        print("AI:         drafting review from criteria + evidence …")
+        review = run_ai_review(
+            criteria=criteria,
+            person=person,
+            review=review,
+            provider_name=provider,
+        )
+        print(f"AI:         draft ready via provider={review.get('_meta', {}).get('ai_provider')}")
+
+    output_dir.mkdir(parents=True, exist_ok=True)
     json_name = f"{safe_token(person.get('name', name))}_{safe_token(employee_id)}_{safe_token(period)}.json"
     pptx_name = f"{safe_token(person.get('name', name))}_{safe_token(period)}.pptx"
     json_path = output_dir / json_name
@@ -90,8 +105,6 @@ def generate_for_person(
     print(f"Wrote PPTX: {pptx_path}")
     return pptx_path
 
-
-# --- legacy package mode -------------------------------------------------
 
 def load_manifest(package_dir: Path) -> dict[str, Any]:
     manifest_path = package_dir / "manifest.json"
@@ -144,7 +157,10 @@ def generate_from_package(
     assert json_path is not None
     review = json.loads(json_path.read_text(encoding="utf-8"))
     identity = review.get("identity", {})
-    out_name = f"{safe_token(identity.get('name') or package_dir.name)}_{safe_token(identity.get('period') or 'review')}.pptx"
+    out_name = (
+        f"{safe_token(identity.get('name') or package_dir.name)}_"
+        f"{safe_token(identity.get('period') or 'review')}.pptx"
+    )
     out_path = output_dir / out_name
     render_review_pptx(review, out_path)
     print(f"Wrote PPTX: {out_path}")
@@ -153,13 +169,15 @@ def generate_from_package(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="Generate a performance-review PPTX from NAME + ENGINEER ID + department criteria."
+        description=(
+            "NAME + ENGINEER ID + DEPT from CLI → grab evidence → AI drafts review → PPTX."
+        )
     )
-    parser.add_argument("--name", help="Engineer full name")
-    parser.add_argument("--id", dest="employee_id", help="Company engineer / employee ID")
+    parser.add_argument("--name", help="Engineer full name (from CLI)")
+    parser.add_argument("--id", dest="employee_id", help="Company engineer / employee ID (from CLI)")
     parser.add_argument(
         "--dept",
-        help="Department criteria id (matches criteria/<dept>.json), e.g. rnd, finance, hr",
+        help="Department criteria id (from CLI), e.g. rnd, finance, hr",
     )
     parser.add_argument("--period", default="FY2026", help="Review period (default: FY2026)")
     parser.add_argument(
@@ -176,6 +194,16 @@ def build_parser() -> argparse.ArgumentParser:
         help="Output folder for JSON + PPTX (default: ./output)",
     )
     parser.add_argument(
+        "--ai-provider",
+        default=None,
+        help="AI backend: mock | openai | cmd (default: env PERF_REVIEW_AI_PROVIDER or mock)",
+    )
+    parser.add_argument(
+        "--no-ai",
+        action="store_true",
+        help="Skip AI review draft (grab + template fill only)",
+    )
+    parser.add_argument(
         "--package",
         type=Path,
         help="Advanced: legacy input package folder instead of --name/--id/--dept",
@@ -188,7 +216,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Resolve inputs only; do not grab or write files",
+        help="Resolve inputs only; do not grab/AI/write files",
     )
     parser.add_argument(
         "--list-depts",
@@ -217,15 +245,21 @@ def main(argv: list[str] | None = None) -> int:
             )
             return 0
 
-        missing = [flag for flag, val in [("--name", args.name), ("--id", args.employee_id), ("--dept", args.dept)] if not val]
+        missing = [
+            flag
+            for flag, val in [("--name", args.name), ("--id", args.employee_id), ("--dept", args.dept)]
+            if not val
+        ]
         if missing:
             raise SystemExit(
-                "Easy mode requires --name, --id, and --dept.\n"
+                "CLI requires --name, --id, and --dept.\n"
                 f"Missing: {', '.join(missing)}\n"
                 "Example:\n"
                 '  python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd\n'
-                "List departments:\n"
-                "  python3 -m src.generate --list-depts"
+                "With OpenAI-compatible API:\n"
+                "  export PERF_REVIEW_AI_PROVIDER=openai\n"
+                "  export PERF_REVIEW_AI_API_KEY=...\n"
+                '  python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd'
             )
 
         generate_for_person(
@@ -236,8 +270,17 @@ def main(argv: list[str] | None = None) -> int:
             output_dir=args.output_dir.resolve(),
             criteria_dir=args.criteria_dir.resolve(),
             dry_run=args.dry_run,
+            use_ai=not args.no_ai,
+            ai_provider=args.ai_provider,
         )
-    except (FileNotFoundError, KeyError, ValueError, subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+    except (
+        FileNotFoundError,
+        KeyError,
+        ValueError,
+        RuntimeError,
+        subprocess.CalledProcessError,
+        json.JSONDecodeError,
+    ) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         return 1
     return 0

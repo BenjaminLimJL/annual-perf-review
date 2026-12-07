@@ -1,54 +1,49 @@
 # Annual Performance Review Kit
 
-Turn **department criteria** + **engineer identity** into one **standard performance-review PPTX**.
+**CLI in:** `--name` + `--id` + `--dept`  
+**Pipeline:** grab evidence → **AI drafts the review** → standard PPTX  
 
-**No LLM / agent is required.** This is a normal Python CLI. It runs on a personal desktop, laptop, or server with Python 3. It can sit next to any AI later if you want help drafting text — but the tool itself does not call OpenAI, Cursor, or any model.
+Grabber is separate (already done). AI only does the review writing.  
+AI is **pluggable** so it can run on any AI system.
 
----
-
-## Mental model (ask these steps)
-
-1. **What does this department evaluate?**  
-   → Department writes `criteria/<dept>.json` (skills, measure, target).  
-   *Example: RnD = technical delivery; Finance = financial accuracy; HR = people partnering.*
-
-2. **Where do the actual numbers / evidence come from?**  
-   → **Not** from criteria. A **grabber** looks them up by **NAME + ENGINEER ID**  
-   (demo: `people/directory.json`; real: HRIS / Jira / Git / CSV / your API).
-
-3. **What does the user type?**  
-   → Name, company engineer ID, department, period.
-
-4. **What comes out?**  
-   → Same PPT template for every department + a JSON copy under `output/`.
-
-5. **Who sets the final rating?**  
-   → Humans (manager / calibration). The tool fills evidence; it does not finalize the score.
-
-```text
-Department criteria          Grabber (by NAME + ID)
-criteria/rnd.json    +       people/directory.json (demo)
-skills / targets             actuals / evidence
-              \             /
-               v           v
-            build review.json
-                    |
-                    v
-            standard PPTX in output/
+```bash
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd
 ```
 
 ---
 
-## How to use on a personal desktop (no agent LLM)
+## Why name / id / dept on the CLI?
 
-### Prerequisites
+Those three come **from the CLI on purpose** — that is the easy entry point:
 
-- Python 3.10+  
-- Internet once to `pip install` (or install `python-pptx` offline)
+| CLI flag | Why |
+|---|---|
+| `--name` | Who is being reviewed |
+| `--id` | Company key used by the **grabber** |
+| `--dept` | Which department **criteria** (skills) to apply |
 
-No Cursor, no ChatGPT, no API key.
+You do **not** put measurement data on the CLI. Grabber finds it; AI writes the review.
 
-### Install
+---
+
+## Pipeline
+
+```text
+CLI: --name --id --dept
+        │
+        ├─ criteria/<dept>.json     department skills (ruler)
+        ├─ grabber                  actuals / evidence by ID
+        ├─ AI review (pluggable)    drafts narrative, rating*, forward plan
+        └─ output/*.pptx + *.json
+```
+
+\*Rating is an **AI draft** only. Humans calibrate and sign off.
+
+---
+
+## How to use
+
+### 1. Install (personal desktop OK)
 
 ```bash
 git clone https://github.com/BenjaminLimJL/annual-perf-review.git
@@ -56,97 +51,92 @@ cd annual-perf-review
 python3 -m pip install -r requirements.txt
 ```
 
-### Step A — Departments put in criteria only
+### 2. Department puts criteria only
 
-Each department owns one file:
-
-| File | Department | Example skill |
-|---|---|---|
-| `criteria/rnd.json` | RnD | Technical delivery & craft |
-| `criteria/finance.json` | Finance | Financial accuracy & controls |
-| `criteria/hr.json` | HR | People partnering & employee experience |
-
-Edit or add files (copy an existing one). Criteria = **ruler** (what/how to measure), not the year’s results.
-
-List them:
+Edit `criteria/rnd.json`, `criteria/finance.json`, `criteria/hr.json` (or add more).  
+Criteria = what to measure, not the year’s numbers.
 
 ```bash
 python3 -m src.generate --list-depts
 ```
 
-### Step B — Make measurement data findable
+### 3. Grabber supplies measurement data
 
-**Demo (works out of the box):** people + actuals live in `people/directory.json`, keyed by `employee_id`.
+Demo: `people/directory.json`  
+Real: swap `src/grab.py` to HRIS / Jira / Git / CSV.
 
-**Your company / desktop:** either
-
-- keep filling `people/directory.json` (CSV import, manual, spreadsheet export), or  
-- replace the grabber in `src/grab.py` to call your real systems.
-
-Criteria never stores “David shipped 14/15” — that belongs in the grabber / people data.
-
-### Step C — Run for one engineer
+### 4. Run (AI drafts the review)
 
 ```bash
 python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --period FY2026
 ```
 
-Outputs:
+Default AI provider is **`mock`** (offline, no API key) so a desktop with no LLM still exercises the AI step.
 
-- `output/David_Chen_E-20001_FY2026.json`  
-- `output/David_Chen_FY2026.pptx`  
+Outputs in `output/`:
 
-More demos:
+- `David_Chen_E-20001_FY2026.json`
+- `David_Chen_FY2026.pptx`
+
+Skip AI (grab + skeleton only):
 
 ```bash
-python3 -m src.generate --name "Sam Ortiz" --id E-30012 --dept finance
-python3 -m src.generate --name "Morgan Blake" --id E-40007 --dept hr
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --no-ai
 ```
-
-Open the `.pptx` in PowerPoint / LibreOffice / Google Slides. Done.
 
 ---
 
-## Can this run with any AI?
+## Run on any AI system
 
-| Layer | Needs AI? | Notes |
+Point the same CLI at whatever model you use.
+
+### A) OpenAI-compatible API  
+(OpenAI, Azure OpenAI, Ollama, Groq, vLLM, LM Studio, …)
+
+```bash
+export PERF_REVIEW_AI_PROVIDER=openai
+export PERF_REVIEW_AI_BASE_URL=https://api.openai.com/v1   # or http://localhost:11434/v1
+export PERF_REVIEW_AI_MODEL=gpt-4o-mini
+export PERF_REVIEW_AI_API_KEY=sk-...                        # optional for local servers
+
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider openai
+```
+
+### B) Any local AI CLI
+
+```bash
+export PERF_REVIEW_AI_PROVIDER=cmd
+export PERF_REVIEW_AI_CMD='ollama run llama3'   # or your wrapper script
+
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider cmd
+```
+
+Your command receives the prompt on **stdin** and must print **JSON** (or text containing JSON) for narrative / rating / forward_plan.
+
+### C) Offline mock (default)
+
+```bash
+python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --ai-provider mock
+```
+
+No network. Useful on a personal desktop with no agent LLM installed — still runs the AI review step.
+
+| Provider | Env | Use when |
 |---|---|---|
-| CLI grab + PPT generate | **No** | Pure Python; works on any desktop |
-| Optional: draft narrative text | Optional | ChatGPT / Claude / local LLM / Cursor can help edit JSON |
-| Optional: smarter grabber | Optional | An agent can help build connectors; runtime still need not call an LLM |
-
-So:
-
-- **Personal desktop, no agent:** use Steps A–C above. Fully usable.  
-- **With any AI:** use AI only as a helper (write criteria, fill directory, polish narrative). The kit stays the same.
-
-There is no lock-in to one AI vendor.
+| `mock` | (default) | Desktop / CI without a model |
+| `openai` | `PERF_REVIEW_AI_*` | Any OpenAI-compatible HTTP API |
+| `cmd` | `PERF_REVIEW_AI_CMD` | Any local AI binary / script |
 
 ---
 
-## Criteria vs measurement (again)
+## Criteria vs measurement vs AI
 
-| | Criteria (`criteria/*.json`) | Measurement (grabber / `people/`) |
+| Piece | Owner | Role |
 |---|---|---|
-| Who | Department | Company systems / HR / ops / demo file |
-| What | Skill, measure, target, weight | Actual, status, evidence URL, accomplishments |
-| When | Set once per cycle (or reused) | Pulled per engineer at generate time |
-
----
-
-## Advanced
-
-Legacy folder package (`json` / `script` / `script_src`):
-
-```bash
-python3 -m src.generate --package examples/demo-engineer -o output/
-```
-
-Dry-run:
-
-```bash
-python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --dry-run
-```
+| `criteria/*.json` | Department | Skills / measure / target |
+| Grabber | Company systems | Actuals + evidence by engineer ID |
+| AI review | Pluggable model | Writes narrative, draft rating, forward plan |
+| Human | Manager / calibration | Final rating + sign-off |
 
 ---
 
@@ -154,18 +144,17 @@ python3 -m src.generate --name "David Chen" --id E-20001 --dept rnd --dry-run
 
 ```text
 annual-perf-review/
-├── criteria/              # department INPUT (skills / rulers)
-├── people/directory.json  # demo measurement source (by engineer ID)
-├── schema/
+├── criteria/                 # department INPUT
+├── people/directory.json     # demo grabber data
 ├── src/
-│   ├── generate.py        # CLI
-│   ├── grab.py            # find measurement data
+│   ├── generate.py           # CLI
+│   ├── grab.py               # measurement lookup
+│   ├── ai_review.py          # pluggable AI review
 │   ├── review_builder.py
 │   └── render_pptx.py
-├── examples/              # optional legacy packages
-└── output/                # JSON + PPTX
+└── output/
 ```
 
 ## License
 
-MIT — use freely for any organization.
+MIT

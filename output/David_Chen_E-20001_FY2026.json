@@ -29,23 +29,23 @@
       "Shipped auth service v2",
       "Reduced P1 count by 30% on owned services"
     ],
-    "impact": "[Summarize business / team / customer impact]",
-    "collaboration": "[Cross-team collaboration and influence]",
-    "ownership_craft_values": "[Ownership, craft, and how work was done]"
+    "impact": "Based on grabbed KPIs (Technical delivery & craft: 14/15 roadmap items shipped; defect escape 0.8% (Met)), contribution is visible in owned scope.",
+    "collaboration": "Collaborate across partners as needed to land skill outcomes; seek broader influence where opportunity notes suggest.",
+    "ownership_craft_values": "Shows ownership of committed work. Continue tightening evidence quality for calibration."
   },
   "rating": {
     "scale_note": "1 Does Not Meet \u00b7 2 Partially Meets \u00b7 3 Meets Expectations \u00b7 4 Exceeds Expectations \u00b7 5 Outstanding",
-    "overall": "[Pending calibration]",
-    "goal_delivery": "",
-    "behavior": "",
-    "peer_summary": "",
-    "manager_recommendation": "",
-    "calibration_notes": "Auto-grabbed via directory:directory.json. Manager must confirm rating."
+    "overall": "3 \u2014 Meets Expectations (AI draft; pending calibration)",
+    "goal_delivery": "3 (AI draft)",
+    "behavior": "3 (AI draft)",
+    "peer_summary": "No peer corpus in grabber payload; leave for manager input.",
+    "manager_recommendation": "Retain \u2014 confirm in calibration",
+    "calibration_notes": "Mock AI draft from grabbed evidence only. Replace with openai/cmd provider for real model."
   },
   "forward_plan": {
-    "next_goals": "[Set next-period goals from skill gaps]",
-    "development_actions": "[Training / mentoring / stretch]",
-    "support_needed": "[Manager / org support]",
+    "next_goals": "Convert opportunity areas into 2\u20133 measurable goals for next period.",
+    "development_actions": "Pair with mentor/stretch assignment aligned to department skill.",
+    "support_needed": "Manager support for time and clear success metrics.",
     "employee_comments": ""
   },
   "signoff": [
@@ -73,6 +73,9 @@
     "grab_source": "directory:directory.json",
     "skill_ids": [
       "technical_delivery"
-    ]
+    ],
+    "ai_provider": "mock",
+    "ai_draft": true,
+    "ai_note": "AI drafted narrative/rating/forward plan. Human calibration required."
   }
 }
